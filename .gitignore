@@ -1,4 +1,6 @@
+*~
 dev-config.json
+excluded_runs.csv
 *.pyc
 *.egg-info
 .nextflow*
