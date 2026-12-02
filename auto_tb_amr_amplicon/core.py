@@ -11,8 +11,12 @@ from typing import Iterator, Optional
 
 
 def find_fastq_dirs(config, check_symlinks_complete=True):
-    miseq_run_id_regex = "\\d{6}_M\\d{5}_\\d+_\\d{9}-[A-Z0-9]{5}"
-    nextseq_run_id_regex = "\\d{6}_VH\\d{5}_\\d+_[A-Z0-9]{9}"
+    illumina_run_id_regexes = {
+        'miseq': r"\d{6}_M\d{5}_\d+_\d{9}-[A-Z0-9]{5}",
+        'nextseq': r"\d{6}_VH\d{5}_\d+_[A-Z0-9]{9}",
+        'i100': r"\d{8}_SH\d{5}_\d+_[A-Z0-9]{10}-[A-Z0-9]{3}",
+    }
+
     fastq_by_run_dir = config['fastq_by_run_dir']
     subdirs = os.scandir(fastq_by_run_dir)
     analysis_base_outdir = config['analysis_output_dir']
@@ -22,17 +26,17 @@ def find_fastq_dirs(config, check_symlinks_complete=True):
     for subdir in subdirs:
         run_id = subdir.name
         analysis_outdir = os.path.abspath(os.path.join(analysis_base_outdir))
-        matches_miseq_regex = re.match(miseq_run_id_regex, run_id)
-        matches_nextseq_regex = re.match(nextseq_run_id_regex, run_id)
+        illumina_run_id_regex_matches = {k: re.match(pattern=v, string=run_id) for k, v in illumina_run_id_regexes.items()}
         if check_symlinks_complete:
             ready_to_analyze = os.path.exists(os.path.join(subdir.path, "symlinks_complete.json"))
         else:
             ready_to_analyze = True
         analysis_not_already_initiated = not os.path.exists(os.path.join(analysis_outdir, run_id))
         not_excluded = run_id not in config['excluded_runs']
+        matches_illumina_run_id_format = any(x is not None for x in illumina_run_id_regex_matches.values())
         conditions_checked = {
             "is_directory": subdir.is_dir(),
-            "matches_illumina_run_id_format": ((matches_miseq_regex is not None) or (matches_nextseq_regex is not None)),
+            "matches_illumina_run_id_format": matches_illumina_run_id_format,
             "ready_to_analyze": ready_to_analyze,
             "analysis_not_already_initiated": analysis_not_already_initiated,
             "not_excluded": not_excluded,
